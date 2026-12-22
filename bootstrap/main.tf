@@ -116,6 +116,12 @@ locals {
 # 3. IAM role for GitHub Actions
 # -----------------------------------------------------------------------------
 
+# "DinHasnaad/snacktrack-infra" split into its two parts.
+locals {
+  github_owner     = split("/", var.github_repo)[0]
+  github_repo_name = split("/", var.github_repo)[1]
+}
+
 # The TRUST policy: who may take on (assume) this role.
 data "aws_iam_policy_document" "github_trust" {
   statement {
@@ -136,10 +142,21 @@ data "aws_iam_policy_document" "github_trust" {
 
     # The token must come from THIS repo only. Any other repo (even another
     # trainee's in the same account) is refused.
+    #
+    # GitHub has two formats for the "sub" (subject) of the token:
+    #   old: repo:DinHasnaad/snacktrack-infra:...
+    #   new: repo:DinHasnaad@<owner id>/snacktrack-infra@<repo id>:...
+    # Repos created from 15 July 2026 send the NEW format. The owner ID is a
+    # number that never changes (even if the account is renamed), so the new
+    # format cannot be faked by someone who takes over an old name.
+    # Both formats are accepted here.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:*",
+        "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo_name}@*:*",
+      ]
     }
   }
 }
