@@ -25,9 +25,9 @@ terraform {
 provider "aws" {
   region = var.region
 
-  # Laptop: profile "din". GitHub Actions: profile is set to null and the
-  # OIDC credentials from the workflow are used instead.
-  profile = var.aws_profile
+  # Laptop: profile "din". GitHub Actions sets aws_profile to "" (empty), so
+  # no profile is used and the OIDC credentials from the workflow are used.
+  profile = var.aws_profile == "" ? null : var.aws_profile
 
   default_tags {
     tags = {
@@ -40,6 +40,28 @@ provider "aws" {
 
 locals {
   cluster_name = "${var.prefix}-snacktrack-eks"
+}
+
+# -----------------------------------------------------------------------------
+# The two identities that may run Terraform and kubectl:
+#   - the laptop's SSO role (aws sso login --profile din)
+#   - the GitHub Actions role made in bootstrap/
+# They are looked up by name, so no account ID is typed into the code.
+# -----------------------------------------------------------------------------
+
+data "aws_iam_role" "laptop_admin" {
+  name = var.laptop_admin_role_name
+}
+
+data "aws_iam_role" "github_actions" {
+  name = "${var.prefix}-github-actions-terraform"
+}
+
+locals {
+  admin_role_arns = {
+    laptop = data.aws_iam_role.laptop_admin.arn
+    github = data.aws_iam_role.github_actions.arn
+  }
 }
 
 # -----------------------------------------------------------------------------
@@ -95,9 +117,29 @@ module "eks" {
   # would block kubectl from outside the VPC.
   endpoint_public_access = true
 
-  # Makes whoever runs "terraform apply" a cluster admin, so kubectl works
-  # straight away. Default is false.
-  enable_cluster_creator_admin_permissions = true
+  # Cluster admins. Both the laptop and GitHub Actions are listed by name,
+  # instead of "whoever ran apply", so kubectl works from the laptop even
+  # when GitHub Actions created the cluster (and the plan stays the same
+  # whichever one runs it).
+  enable_cluster_creator_admin_permissions = false
+
+  access_entries = {
+    for who, arn in local.admin_role_arns : who => {
+      principal_arn = arn
+      policy_associations = {
+        admin = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  }
+
+  # The KMS key encrypts Kubernetes Secrets (where the app's API keys will
+  # go). Both identities may manage the key, for the same reason as above.
+  kms_key_administrators = values(local.admin_role_arns)
 
   # Core add-ons every cluster needs:
   #   vpc-cni    gives each pod an IP address in the VPC

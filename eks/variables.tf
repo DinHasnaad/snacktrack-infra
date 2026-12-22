@@ -5,10 +5,15 @@ variable "region" {
 }
 
 variable "aws_profile" {
-  description = "AWS CLI profile on the laptop. GitHub Actions sets this to null (it uses OIDC instead)."
+  description = "AWS CLI profile on the laptop. GitHub Actions sets this to \"\" (it uses OIDC instead)."
   type        = string
   default     = "din"
-  nullable    = true
+}
+
+variable "laptop_admin_role_name" {
+  description = "Name of the IAM role behind the laptop's SSO login (IAM > Roles, starts AWSReservedSSO_AdministratorAccess_). Made a cluster admin."
+  type        = string
+  default     = "AWSReservedSSO_AdministratorAccess_4b7129defa111b09"
 }
 
 variable "prefix" {
