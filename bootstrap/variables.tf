@@ -22,6 +22,12 @@ variable "github_repo" {
   default     = "DinHasnaad/snacktrack-infra"
 }
 
+variable "github_owner_id" {
+  description = "GitHub's number for the repo owner (never changes). Used by the new OIDC token format."
+  type        = string
+  default     = "352375302"
+}
+
 variable "create_github_oidc_provider" {
   description = "true = create the GitHub identity provider. false = it already exists in the account, so look it up."
   type        = bool
