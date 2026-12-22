@@ -1,0 +1,19 @@
+# Terraform downloads providers and modules into .terraform/ on "terraform init".
+# They are big and can always be downloaded again, so they never go in Git.
+.terraform/
+
+# State files list every AWS resource Terraform made, including IDs and
+# sometimes passwords. They stay out of Git. The EKS state lives in S3.
+*.tfstate
+*.tfstate.*
+
+# Variable files can hold private values (account IDs, ARNs). Only the
+# .example copies are committed.
+*.tfvars
+!*.tfvars.example
+
+# Crash logs and the CLI's local settings.
+crash.log
+crash.*.log
+.terraformrc
+terraform.rc

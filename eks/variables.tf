@@ -1,0 +1,30 @@
+variable "region" {
+  description = "AWS region for everything (London)."
+  type        = string
+  default     = "eu-west-2"
+}
+
+variable "aws_profile" {
+  description = "AWS CLI profile on the laptop. GitHub Actions sets this to null (it uses OIDC instead)."
+  type        = string
+  default     = "din"
+  nullable    = true
+}
+
+variable "prefix" {
+  description = "Start of every resource name, so din- resources are easy to spot in the shared account."
+  type        = string
+  default     = "din"
+}
+
+variable "kubernetes_version" {
+  description = "Kubernetes version. Must be in EKS STANDARD support (older versions cost 6x more per hour)."
+  type        = string
+  default     = "1.37"
+}
+
+variable "node_instance_type" {
+  description = "EC2 size for the worker node. t3.small fits about 11 pods; t3.micro only fits 4, which the system pods nearly use up."
+  type        = string
+  default     = "t3.small"
+}
