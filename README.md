@@ -20,6 +20,20 @@ No AWS access keys are stored in GitHub. Each workflow run gets a short-lived
 token from GitHub, AWS checks that it came from this repo, and swaps it for
 temporary credentials (1 hour) of the role made in `bootstrap/`.
 
+## Run it from GitHub Actions
+
+Workflow: `.github/workflows/terraform.yml`.
+
+- A pull request that changes `eks/` runs `terraform plan` only.
+- **Actions > Terraform EKS > Run workflow** runs `plan`, `apply` or `destroy`.
+
+Secrets in **Settings > Environments > dev**:
+
+| Secret | Value |
+| --- | --- |
+| `AWS_ROLE_ARN` | `github_actions_role_arn` output of `bootstrap/` |
+| `TF_STATE_BUCKET` | `state_bucket` output of `bootstrap/` |
+
 ## Run it from the laptop
 
 ```powershell

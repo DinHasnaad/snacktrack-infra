@@ -1,0 +1,99 @@
+# =============================================================================
+# Terraform for the EKS cluster, run by GitHub Actions.
+#
+# - Pull request that changes eks/  -> terraform plan only (shows what WOULD
+#   change; nothing is created).
+# - Run by hand (Actions tab > Terraform EKS > Run workflow) -> choose plan,
+#   apply or destroy.
+#
+# Login to AWS uses OIDC: GitHub gives this run a short-lived token, AWS checks
+# it came from this repo and returns temporary credentials for the role in
+# the AWS_ROLE_ARN secret. No AWS access keys are stored in GitHub.
+# =============================================================================
+
+name: Terraform EKS
+
+on:
+  pull_request:
+    paths:
+      - "eks/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What Terraform should do"
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+        default: plan
+
+# id-token: write lets this workflow ask GitHub for the OIDC token.
+# contents: read lets it check out the code. Nothing else is allowed.
+permissions:
+  id-token: write
+  contents: read
+
+# Only one Terraform run at a time, so two runs never change the cluster
+# together. A new run waits for the current one instead of cancelling it.
+concurrency:
+  group: terraform-eks
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    # The GitHub environment that holds the secrets AWS_ROLE_ARN and
+    # TF_STATE_BUCKET (Settings > Environments > dev).
+    environment: dev
+
+    defaults:
+      run:
+        working-directory: eks
+
+    env:
+      # No laptop profile in GitHub Actions; OIDC credentials are used.
+      TF_VAR_aws_profile: ""
+      # Plain text output (no colour codes) in the Actions log.
+      TF_IN_AUTOMATION: "true"
+      # Pull requests always plan; a manual run does what was chosen.
+      ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'plan' }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Log in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-west-2
+          role-session-name: snacktrack-infra-${{ github.run_id }}
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+
+      - name: terraform fmt (code style check)
+        run: terraform fmt -check -recursive
+
+      - name: terraform init
+        run: terraform init -input=false -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      - name: terraform validate
+        run: terraform validate
+
+      - name: terraform plan
+        if: env.ACTION == 'plan'
+        run: terraform plan -input=false
+
+      - name: terraform apply
+        if: env.ACTION == 'apply'
+        run: terraform apply -input=false -auto-approve
+
+      - name: terraform destroy
+        if: env.ACTION == 'destroy'
+        run: terraform destroy -input=false -auto-approve
