@@ -29,7 +29,7 @@ variable "kubernetes_version" {
 }
 
 variable "node_instance_type" {
-  description = "EC2 size for the worker node. t3.small fits about 11 pods; t3.micro only fits 4, which the system pods nearly use up."
+  description = "EC2 size for the worker node. The ITC account only allows t2.nano/micro/small/medium (DenyRunInstancesNonT2). t2.small fits about 11 pods."
   type        = string
-  default     = "t3.small"
+  default     = "t2.small"
 }
